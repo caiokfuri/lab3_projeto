@@ -14,6 +14,7 @@ aos alunos, que as trocam por vantagens oferecidas por empresas parceiras.
 | [Modelo ER e estratégia de persistência](docs/ModeloER.md) | Lab03 S02 / S03 · Lab04 S02 | Tabelas, relacionamentos e acesso ao banco (JPA/Hibernate + DAO) |
 | [Arquitetura e modelos v3](docs/Arquitetura.md) | Lab03 S03 · Lab04 S02 | Diagramas de classes e componentes atualizados, histórico de mudanças, autenticação e API REST |
 | [Diagrama de Implantação e deploy na nuvem](docs/Implantacao.md) | Lab04 S02 | Vercel (front-end) + Render (API e PostgreSQL), passo a passo e variáveis de ambiente |
+| [Padrões de projeto — funcionalidades da Release 3](docs/lab5-sprint1/Lab05S01.md) | Lab05 S01 | Ciclo de vida dos resgates (State) e emissão de cupons/comprovantes (Factory Method): GRASP, diagramas de estados e de visão geral |
 
 ## Tecnologias
 
