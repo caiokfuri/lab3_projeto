@@ -27,7 +27,8 @@ public class Cupom {
     @Column(nullable = false)
     private boolean utilizado = false;
 
-    @Column(nullable = false)
+    /** O default permite criar a coluna no PostgreSQL da nuvem, que já tem cupons emitidos. */
+    @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean cancelado = false;
 
     @OneToOne(optional = false)
