@@ -1,7 +1,7 @@
 // Comunicação com o back-end (API REST). O token de sessão vai no cabeçalho Authorization.
 
 // Local: vazio (mesma origem ou proxy do Vite). Na Vercel: endereço da API na Render, ex.
-// VITE_API_URL=https://moeda-estudantil-api.onrender.com (definido no build).
+// VITE_API_URL=https://moeda-estudantil-api-zn73.onrender.com (definido no build). No deploy atual fica vazio e o vercel.json faz o proxy.
 export const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 /** Endereço absoluto de um caminho da API, para usar fora do fetch (ex.: <img src>). */

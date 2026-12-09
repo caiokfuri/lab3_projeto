@@ -3,6 +3,8 @@
 Sistema para reconhecimento do mérito estudantil por meio de uma moeda virtual: professores distribuem moedas
 aos alunos, que as trocam por vantagens oferecidas por empresas parceiras.
 
+**Sistema no ar:** https://lab3-projeto.vercel.app (API: https://moeda-estudantil-api-zn73.onrender.com)
+
 ## Documentação
 
 | Documento | Sprint | Descrição |

@@ -3,6 +3,19 @@
 O front-end React fica na **Vercel** e a API Spring Boot e o banco PostgreSQL ficam na **Render**, todos em
 planos gratuitos. Cada push na branch `main` gera um novo deploy nos dois serviços.
 
+## Endereços
+
+| O quê | URL |
+|---|---|
+| **Sistema (front-end, Vercel)** | https://lab3-projeto.vercel.app |
+| API (Render) | https://moeda-estudantil-api-zn73.onrender.com — teste: [`/api/instituicoes`](https://moeda-estudantil-api-zn73.onrender.com/api/instituicoes) |
+| Projeto na Vercel | `lab3-projeto`, conta `ck21-8821` |
+| Serviços na Render | `moeda-estudantil-api` e `moeda-estudantil-db` (Blueprint do `render.yaml`) |
+
+Use sempre o endereço `lab3-projeto.vercel.app`. Os endereços de cada deploy
+(`lab3-projeto-<hash>-ck21-8821.vercel.app`) são protegidos pela *Vercel Authentication* e só abrem para quem
+está logado na conta do projeto.
+
 ## Diagrama de Implantação
 
 ![Diagrama de Implantação](lab4-sprint2/DiagramaImplantacao.svg)
@@ -22,7 +35,7 @@ Arquivos: [SVG](lab4-sprint2/DiagramaImplantacao.svg) · [PNG](lab4-sprint2/Diag
 | Comunicação | Protocolo | Observação |
 |---|---|---|
 | Navegador → Vercel | HTTPS | Baixa `index.html` e os assets; qualquer rota do React devolve o `index.html` (`vercel.json`) |
-| Navegador → Render | HTTPS, REST/JSON | Cabeçalho `Authorization: Bearer <token>`; CORS liberado para `https://*.vercel.app` |
+| Navegador → Vercel → Render | HTTPS, REST/JSON | O navegador chama `/api/...` no próprio domínio da Vercel, que repassa a requisição para a Render (proxy reverso do `vercel.json`). Cabeçalho `Authorization: Bearer <token>` |
 | API → PostgreSQL | TCP/JDBC | Rede interna da Render, endereço vindo de `DATABASE_URL` |
 | API → Brevo | HTTPS | `POST https://api.brevo.com/v3/smtp/email` |
 
@@ -34,7 +47,8 @@ Arquivos: [SVG](lab4-sprint2/DiagramaImplantacao.svg) · [PNG](lab4-sprint2/Diag
 | `DATABASE_URL` → PostgreSQL (`config/DatabaseUrlEnvironmentPostProcessor`) | A Render entrega o banco como `postgresql://usuario:senha@host/banco`, formato que o JDBC não aceita. Localmente continua o H2 |
 | Fotos das vantagens guardadas no banco (entidade `Foto`, rota pública `GET /api/fotos/{id}`) | O disco da Render é apagado a cada deploy, reinício ou repouso; arquivos em `uploads/` sumiriam |
 | E-mail pela API HTTP da Brevo (`service/BrevoEmailClient`) | O plano gratuito da Render bloqueia as portas SMTP 25, 465 e 587 |
-| `VITE_API_URL` no front-end (`src/api.js`) e CORS configurável (`app.cors.origens`) | Front e API ficam em domínios diferentes |
+| Proxy reverso `/api/:path*` → Render no `frontend/vercel.json` | Front e API ficam em domínios diferentes; com o proxy, o navegador fala só com a Vercel (mesma origem, sem CORS) |
+| `VITE_API_URL` no front-end (`src/api.js`) e CORS configurável (`app.cors.origens`) | Alternativa ao proxy: o front chama a Render direto. **Não é usada no deploy atual** (variável vazia) |
 | `server.port=${PORT:8080}` e perfil `prod` | A Render define a porta pela variável `PORT`; o perfil desliga o console do H2 |
 | Aviso "servidor iniciando" no login e no carregamento | A instância gratuita entra em repouso após 15 min sem acesso e leva cerca de 1 min para voltar |
 
@@ -50,18 +64,24 @@ grupo como colaboradoras.
 2. A Render lê o [`render.yaml`](../render.yaml) e propõe dois recursos: o banco `moeda-estudantil-db` e o
    serviço `moeda-estudantil-api`. Ela pede os valores das variáveis de e-mail; podem ficar em branco (veja o passo 3).
 3. Clique em **Apply**. O primeiro build da imagem leva alguns minutos.
-4. Quando o serviço ficar *Live*, copie a URL (ex.: `https://moeda-estudantil-api.onrender.com`) e teste
-   `https://<url>/api/instituicoes`, que deve listar PUC Minas, UFMG e CEFET-MG.
+4. Quando o serviço ficar *Live*, copie a URL. A Render acrescenta um sufixo aleatório ao nome; no projeto
+   ficou `https://moeda-estudantil-api-zn73.onrender.com`. Teste `https://<url>/api/instituicoes`, que deve
+   listar PUC Minas, UFMG e CEFET-MG.
 
 ### 2. Front-end na Vercel
 
 1. Em https://vercel.com/new, importe o repositório `lab3_projeto`.
 2. Em **Root Directory**, escolha `frontend`. O preset **Vite** é detectado sozinho
    (build `npm run build`, saída `dist`).
-3. Em **Environment Variables**, adicione `VITE_API_URL` com a URL da Render, sem barra no final.
-4. Clique em **Deploy** e acesse o endereço gerado (ex.: `https://moeda-estudantil.vercel.app`).
+3. Confira se o `destination` do [`frontend/vercel.json`](../frontend/vercel.json) aponta para a URL da Render
+   do passo 1. Não é preciso definir variáveis de ambiente.
+4. Clique em **Deploy**. O endereço fica `https://<nome-do-projeto>.vercel.app`; no projeto,
+   `https://lab3-projeto.vercel.app`. O nome precisa ser único em toda a Vercel: `moeda-estudantil.vercel.app`,
+   por exemplo, já pertence a outro sistema.
+5. Em **Settings › Git**, confirme que o repositório está conectado, para que cada push na `main` gere um deploy.
 
-Se a variável for alterada depois, faça **Redeploy**: o Vite grava `VITE_API_URL` no momento do build.
+Se a URL da Render mudar, basta alterar o `vercel.json` e fazer push. Só no modo alternativo (`VITE_API_URL`
+preenchida) é preciso **Redeploy**, porque o Vite grava a variável no momento do build.
 
 ### 3. E-mails reais (opcional)
 
@@ -81,9 +101,9 @@ Para enviá-los de verdade:
 | Render | `SPRING_PROFILES_ACTIVE` | `prod` (já definida no Blueprint) |
 | Render | `DATABASE_URL` | Ligada automaticamente ao banco do Blueprint; aceita também uma URL do Neon/Supabase |
 | Render | `APP_EMAIL_BREVO_API_KEY` / `APP_EMAIL_REMETENTE` | Opcionais, para e-mail real |
-| Render | `APP_CORS_ORIGENS` | Opcional; padrão `https://*.vercel.app`. Para restringir: `https://moeda-estudantil.vercel.app` |
+| Render | `APP_CORS_ORIGENS` | Opcional; só importa no modo `VITE_API_URL`. Padrão `https://*.vercel.app`; para restringir: `https://lab3-projeto.vercel.app` |
 | Render | `PORT` | Definida pela própria Render |
-| Vercel | `VITE_API_URL` | URL do serviço na Render |
+| Vercel | `VITE_API_URL` | Não definida no deploy atual (o `/api` passa pelo proxy do `vercel.json`). Se preenchida: `https://moeda-estudantil-api-zn73.onrender.com` |
 
 ## Limitações do plano gratuito
 
