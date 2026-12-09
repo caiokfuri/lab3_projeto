@@ -26,7 +26,7 @@ Arquivos: [SVG](lab4-sprint2/DiagramaImplantacao.svg) · [PNG](lab4-sprint2/Diag
 | Elemento | Tipo UML | O que é |
 |---|---|---|
 | Computador ou celular do usuário › Navegador web | «device» › «execution environment» | Onde a SPA React roda; guarda o token de sessão no `localStorage` |
-| Vercel — Edge Network | «node» | CDN que serve o build estático do React (`frontend/dist`) |
+| Vercel — Edge Network | «node» | CDN que serve o build estático do React (`frontend/dist`) e repassa `/api/**` para a Render (proxy reverso do `vercel.json`) |
 | Render — Web Service | «node» | Instância gratuita (512 MB) que executa o contêiner Docker com a JVM e o `moeda-estudantil.jar` |
 | Render — PostgreSQL | «node» com «database» | Banco gerenciado com as tabelas do [Modelo ER](ModeloER.md) |
 | Brevo — API de e-mail | «node» (externo, opcional) | Envia os e-mails de moedas recebidas, cupom e conferência |

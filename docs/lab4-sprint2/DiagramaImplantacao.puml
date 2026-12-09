@@ -13,15 +13,16 @@ node "Computador ou celular do usuário" <<device>> as usuario {
   }
 }
 
-node "Vercel — Edge Network (CDN)\nplano Hobby (gratuito)" <<node>> as vercel {
-  artifact "frontend/dist\n--\nbuild do Vite (npm run build)\nvercel.json: rotas do React → index.html\nVITE_API_URL = endereço da API na Render" as dist
+node "Vercel — Edge Network (CDN)\nplano Hobby (gratuito)\nlab3-projeto.vercel.app" <<node>> as vercel {
+  artifact "frontend/dist\n--\nbuild do Vite (npm run build)\nvercel.json: rotas do React → index.html" as dist
+  artifact "proxy reverso (vercel.json)\n--\n/api/:path* → API na Render" as proxy
 }
 
 node "GitHub" <<node>> as github {
   artifact "repositório lab3_projeto\n--\nbranch main\nrender.yaml · backend/Dockerfile\nfrontend/vercel.json" as repo
 }
 
-node "Render — Web Service\nplano free · 512 MB · região Oregon" <<node>> as render {
+node "Render — Web Service\nplano free · 512 MB · região Oregon\nmoeda-estudantil-api-zn73.onrender.com" <<node>> as render {
   node "Contêiner Docker (eclipse-temurin:25-jre)" <<execution environment>> as container {
     node "JVM Java 25" <<execution environment>> as jvm {
       artifact "moeda-estudantil.jar\n--\nSpring Boot 3.5 · API REST /api/** na porta $PORT\nMVC: Controller → Service → DAO (JPA/Hibernate)\nSPRING_PROFILES_ACTIVE=prod · DATABASE_URL" as jar
@@ -35,8 +36,8 @@ node "Render — PostgreSQL\nplano free · 1 GB" <<node>> as postgres {
 
 node "Brevo — API de e-mail\nserviço externo (opcional)" <<node>> as brevo
 
-usuario -- vercel : <<HTTPS>>\nbaixa a SPA
-usuario -- render : <<HTTPS>>\nAPI REST (JSON + token Bearer)
+usuario -- vercel : <<HTTPS>>\nbaixa a SPA e chama /api/**\n(JSON + token Bearer)
+vercel -- render : <<HTTPS>>\nproxy reverso /api/**
 render -- postgres : <<TCP/JDBC>>\nrede interna
 render -- brevo : <<HTTPS>>\nenvio de e-mail
 github ..> vercel : <<deploy>>\npush
