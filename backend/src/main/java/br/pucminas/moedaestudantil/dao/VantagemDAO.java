@@ -9,5 +9,7 @@ public interface VantagemDAO extends JpaRepository<Vantagem, Long> {
 
     List<Vantagem> findAllByOrderByCustoMoedasAsc();
 
+    List<Vantagem> findByAtivaTrueOrderByCustoMoedasAsc();
+
     List<Vantagem> findByEmpresaIdOrderByNomeAsc(Long empresaId);
 }

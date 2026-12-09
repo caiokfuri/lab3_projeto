@@ -8,12 +8,13 @@ public record VantagemResponse(
         String descricao,
         String fotoUrl,
         int custoMoedas,
+        boolean ativa,
         Long empresaId,
         String empresaNome
 ) {
 
     public static VantagemResponse from(Vantagem v) {
         return new VantagemResponse(v.getId(), v.getNome(), v.getDescricao(), v.getFotoUrl(), v.getCustoMoedas(),
-                v.getEmpresa().getId(), v.getEmpresa().getNome());
+                v.isAtiva(), v.getEmpresa().getId(), v.getEmpresa().getNome());
     }
 }

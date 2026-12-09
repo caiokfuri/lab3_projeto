@@ -84,6 +84,16 @@ export default function EmpresaVantagens() {
     }
   }
 
+  async function alternarDisponibilidade(vantagem) {
+    try {
+      await api.post(`/api/vantagens/${vantagem.id}/disponibilidade?ativa=${!vantagem.ativa}`);
+      mostrar(vantagem.ativa ? 'Vantagem pausada para novos resgates.' : 'Vantagem reativada.');
+      await carregar();
+    } catch (e) {
+      mostrar(e.message, 'erro');
+    }
+  }
+
   async function remover(vantagem) {
     if (!window.confirm(`Remover a vantagem "${vantagem.nome}"?`)) return;
     try {
@@ -142,11 +152,17 @@ export default function EmpresaVantagens() {
             <article key={v.id} className="vantagem">
               <img src={v.fotoUrl} alt={v.nome} loading="lazy" />
               <div className="vantagem-corpo">
+                <span className={`selo ${v.ativa ? 'selo-entrada' : 'selo-neutro'}`}>
+                  {v.ativa ? 'Ativa' : 'Pausada'}
+                </span>
                 <h3>{v.nome}</h3>
                 <p>{v.descricao}</p>
                 <div className="vantagem-rodape">
                   <span className="preco">{formatarMoedas(v.custoMoedas)}</span>
                   <span className="acoes-linha">
+                    <button type="button" className="btn-secundario btn-pequeno" onClick={() => alternarDisponibilidade(v)}>
+                      {v.ativa ? 'Pausar' : 'Reativar'}
+                    </button>
                     <button type="button" className="btn-secundario btn-pequeno" onClick={() => modoEdicao(v)}>Editar</button>
                     <button type="button" className="btn-perigo btn-pequeno" onClick={() => remover(v)}>Remover</button>
                   </span>

@@ -31,8 +31,9 @@ public class VantagemController {
     }
 
     @GetMapping
-    public List<VantagemResponse> listar(@RequestParam(required = false) Long empresaId) {
-        return vantagemService.listar(empresaId);
+    public List<VantagemResponse> listar(@RequestParam(required = false) Long empresaId,
+                                         @RequestParam(defaultValue = "false") boolean somenteAtivas) {
+        return vantagemService.listar(empresaId, somenteAtivas);
     }
 
     @GetMapping("/{id}")
@@ -58,6 +59,15 @@ public class VantagemController {
             @RequestAttribute(AutenticacaoInterceptor.USUARIO_LOGADO) UsuarioLogado usuario) {
         Acesso.exigirPerfil(usuario, Perfil.EMPRESA);
         return vantagemService.atualizar(usuario.id(), id, dados, foto);
+    }
+
+    @PostMapping("/{id}/disponibilidade")
+    public VantagemResponse alterarDisponibilidade(
+            @PathVariable Long id,
+            @RequestParam boolean ativa,
+            @RequestAttribute(AutenticacaoInterceptor.USUARIO_LOGADO) UsuarioLogado usuario) {
+        Acesso.exigirPerfil(usuario, Perfil.EMPRESA);
+        return vantagemService.alterarDisponibilidade(usuario.id(), id, ativa);
     }
 
     @DeleteMapping("/{id}")

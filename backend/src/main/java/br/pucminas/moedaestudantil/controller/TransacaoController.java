@@ -59,4 +59,12 @@ public class TransacaoController {
         Acesso.exigirPerfil(usuario, Perfil.EMPRESA);
         return moedaService.confirmarCupom(usuario.id(), codigo);
     }
+
+    /** Aluno cancela um cupom não utilizado e recebe o estorno das moedas. */
+    @PostMapping("/cupons/{codigo}/cancelamento")
+    public TransacaoResponse cancelarCupom(@PathVariable String codigo,
+                                           @RequestAttribute(AutenticacaoInterceptor.USUARIO_LOGADO) UsuarioLogado usuario) {
+        Acesso.exigirPerfil(usuario, Perfil.ALUNO);
+        return moedaService.cancelarCupom(usuario.id(), codigo);
+    }
 }

@@ -1,11 +1,27 @@
 import { Link } from 'react-router-dom';
+import { api } from '../../api';
+import { Mensagem, useMensagem } from '../../components/Formulario';
 import Saldo from '../../components/Saldo';
 import useExtrato from '../../components/useExtrato';
 import { formatarData, formatarMoedas } from '../../formatar';
 
 export default function AlunoExtrato() {
-  const { extrato, erro } = useExtrato();
+  const { extrato, erro, recarregar } = useExtrato();
+  const [mensagem, mostrar] = useMensagem();
   const transacoes = extrato?.transacoes ?? [];
+
+  async function cancelarCupom(t) {
+    if (!window.confirm(`Cancelar o cupom ${t.cupomCodigo} (${t.vantagemNome}) e estornar ${formatarMoedas(t.valor)}?`)) {
+      return;
+    }
+    try {
+      await api.post(`/api/transacoes/cupons/${encodeURIComponent(t.cupomCodigo)}/cancelamento`);
+      mostrar(`Cupom ${t.cupomCodigo} cancelado e ${formatarMoedas(t.valor)} estornadas para o seu saldo.`);
+      await recarregar();
+    } catch (e) {
+      mostrar(e.message, 'erro');
+    }
+  }
 
   return (
     <>
@@ -15,6 +31,7 @@ export default function AlunoExtrato() {
       <Saldo valor={extrato?.saldoMoedas}>
         <Link className="btn-primario" to="/aluno/vantagens">Trocar moedas</Link>
       </Saldo>
+      <Mensagem mensagem={mensagem} />
 
       <section className="cartao">
         <h2>Transações</h2>
@@ -46,9 +63,19 @@ export default function AlunoExtrato() {
                     {t.cupomCodigo && (
                       <>
                         <code className="cupom">{t.cupomCodigo}</code>{' '}
-                        <span className={`selo ${t.cupomUtilizado ? 'selo-neutro' : 'selo-alerta'}`}>
-                          {t.cupomUtilizado ? 'Utilizado' : 'Disponível'}
-                        </span>
+                        {t.cupomCancelado ? (
+                          <span className="selo selo-neutro">Cancelado</span>
+                        ) : t.cupomUtilizado ? (
+                          <span className="selo selo-neutro">Utilizado</span>
+                        ) : (
+                          <>
+                            <span className="selo selo-alerta">Disponível</span>{' '}
+                            <button type="button" className="btn-secundario btn-pequeno"
+                                    onClick={() => cancelarCupom(t)}>
+                              Cancelar
+                            </button>
+                          </>
+                        )}
                       </>
                     )}
                   </td>

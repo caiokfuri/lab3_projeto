@@ -34,10 +34,18 @@ public class VantagemService {
     }
 
     @Transactional(readOnly = true)
-    public List<VantagemResponse> listar(Long empresaId) {
-        List<Vantagem> vantagens = empresaId == null
-                ? vantagemDAO.findAllByOrderByCustoMoedasAsc()
-                : vantagemDAO.findByEmpresaIdOrderByNomeAsc(empresaId);
+    public List<VantagemResponse> listar(Long empresaId, boolean somenteAtivas) {
+        List<Vantagem> vantagens;
+        if (empresaId != null) {
+            vantagens = vantagemDAO.findByEmpresaIdOrderByNomeAsc(empresaId);
+            if (somenteAtivas) {
+                vantagens = vantagens.stream().filter(Vantagem::isAtiva).toList();
+            }
+        } else {
+            vantagens = somenteAtivas
+                    ? vantagemDAO.findByAtivaTrueOrderByCustoMoedasAsc()
+                    : vantagemDAO.findAllByOrderByCustoMoedasAsc();
+        }
         return vantagens.stream().map(VantagemResponse::from).toList();
     }
 
@@ -72,6 +80,13 @@ public class VantagemService {
             vantagem.setFotoUrl(fotos.salvar(foto));
             fotos.remover(antiga);
         }
+        return VantagemResponse.from(vantagem);
+    }
+
+    @Transactional
+    public VantagemResponse alterarDisponibilidade(Long empresaId, Long id, boolean ativa) {
+        Vantagem vantagem = buscarDaEmpresa(empresaId, id);
+        vantagem.setAtiva(ativa);
         return VantagemResponse.from(vantagem);
     }
 

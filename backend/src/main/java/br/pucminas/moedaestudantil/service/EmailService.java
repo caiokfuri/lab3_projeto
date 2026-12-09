@@ -91,6 +91,23 @@ public class EmailService {
                         DATA.format(cupom.getDataEmissao()), cupom.getCodigo()));
     }
 
+    public void notificarCancelamentoParceiro(EmpresaParceira empresa, Cupom cupom) {
+        Vantagem vantagem = cupom.getTransacao().getVantagem();
+        Aluno aluno = cupom.getTransacao().getAluno();
+        enviar(empresa.getEmail(), "Resgate cancelado: " + vantagem.getNome() + " (" + cupom.getCodigo() + ")",
+                """
+                Olá, %s!
+
+                O(A) aluno(a) %s cancelou o resgate da vantagem "%s".
+
+                CÓDIGO CANCELADO: %s
+
+                Este cupom não é mais válido para troca presencial.
+
+                Sistema de Moeda Estudantil
+                """.formatted(empresa.getNome(), aluno.getNome(), vantagem.getNome(), cupom.getCodigo()));
+    }
+
     private void enviar(String para, String assunto, String corpo) {
         SimpleMailMessage mensagem = new SimpleMailMessage();
         mensagem.setFrom(remetente);

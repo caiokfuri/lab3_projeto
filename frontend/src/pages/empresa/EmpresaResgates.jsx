@@ -38,7 +38,7 @@ export default function EmpresaResgates() {
     if (codigo.trim()) confirmar(codigo);
   }
 
-  const pendentes = resgates?.filter((r) => !r.cupomUtilizado).length ?? 0;
+  const pendentes = resgates?.filter((r) => !r.cupomUtilizado && !r.cupomCancelado).length ?? 0;
 
   return (
     <>
@@ -75,7 +75,9 @@ export default function EmpresaResgates() {
                   <td className="num">{formatarMoedas(r.valor)}</td>
                   <td><code className="cupom">{r.cupomCodigo}</code></td>
                   <td>
-                    {r.cupomUtilizado
+                    {r.cupomCancelado
+                      ? <span className="selo selo-neutro">Cancelado</span>
+                      : r.cupomUtilizado
                       ? <span className="selo selo-neutro">Utilizado</span>
                       : (
                         <button type="button" className="btn-secundario btn-pequeno" disabled={confirmando}

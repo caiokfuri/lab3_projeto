@@ -10,6 +10,7 @@ export default function AlunoVantagens() {
   const { extrato, recarregar } = useExtrato();
   const [vantagens, setVantagens] = useState(null);
   const [busca, setBusca] = useState('');
+  const [somenteAcessiveis, setSomenteAcessiveis] = useState(false);
   const [escolhida, setEscolhida] = useState(null);
   const [cupom, setCupom] = useState(null);
   const [trocando, setTrocando] = useState(false);
@@ -17,14 +18,18 @@ export default function AlunoVantagens() {
   const saldo = extrato?.saldoMoedas ?? 0;
 
   useEffect(() => {
-    api.get('/api/vantagens').then(setVantagens).catch((e) => mostrar(e.message, 'erro'));
+    api.get('/api/vantagens?somenteAtivas=true').then(setVantagens).catch((e) => mostrar(e.message, 'erro'));
   }, [mostrar]);
 
   const filtradas = useMemo(() => {
+    if (!vantagens) return vantagens;
     const termo = busca.trim().toLowerCase();
-    if (!vantagens || !termo) return vantagens;
-    return vantagens.filter((v) => `${v.nome} ${v.descricao} ${v.empresaNome}`.toLowerCase().includes(termo));
-  }, [vantagens, busca]);
+    return vantagens.filter((v) => {
+      if (somenteAcessiveis && v.custoMoedas > saldo) return false;
+      if (!termo) return true;
+      return `${v.nome} ${v.descricao} ${v.empresaNome}`.toLowerCase().includes(termo);
+    });
+  }, [vantagens, busca, somenteAcessiveis, saldo]);
 
   async function confirmarTroca() {
     setTrocando(true);
@@ -47,6 +52,10 @@ export default function AlunoVantagens() {
       <p className="subtitulo">Troque suas moedas por produtos e descontos das empresas parceiras.</p>
 
       <Saldo valor={extrato?.saldoMoedas}>
+        <label className="texto-suave" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+          <input type="checkbox" checked={somenteAcessiveis} onChange={(e) => setSomenteAcessiveis(e.target.checked)} />
+          Posso resgatar
+        </label>
         <input type="search" className="busca" placeholder="Buscar vantagem ou empresa..." value={busca}
                onChange={(e) => setBusca(e.target.value)} aria-label="Buscar vantagens" />
       </Saldo>

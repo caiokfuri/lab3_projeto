@@ -1,5 +1,6 @@
 package br.pucminas.moedaestudantil.model;
 
+import br.pucminas.moedaestudantil.exception.RegraNegocioException;
 import jakarta.persistence.*;
 
 import java.security.SecureRandom;
@@ -25,6 +26,9 @@ public class Cupom {
 
     @Column(nullable = false)
     private boolean utilizado = false;
+
+    @Column(nullable = false)
+    private boolean cancelado = false;
 
     @OneToOne(optional = false)
     @JoinColumn(name = "transacao_id", nullable = false, unique = true)
@@ -54,6 +58,19 @@ public class Cupom {
     public LocalDateTime getDataEmissao() { return dataEmissao; }
     public boolean isUtilizado() { return utilizado; }
     public void setUtilizado(boolean utilizado) { this.utilizado = utilizado; }
+    public boolean isCancelado() { return cancelado; }
+    public void setCancelado(boolean cancelado) { this.cancelado = cancelado; }
     public TransacaoResgate getTransacao() { return transacao; }
     public void setTransacao(TransacaoResgate transacao) { this.transacao = transacao; }
+
+    /** Marca o cupom como cancelado caso ainda não tenha sido utilizado ou cancelado. */
+    public void cancelar() {
+        if (utilizado) {
+            throw RegraNegocioException.conflito("codigo", "Cupom já utilizado não pode ser cancelado");
+        }
+        if (cancelado) {
+            throw RegraNegocioException.conflito("codigo", "Este cupom já foi cancelado");
+        }
+        this.cancelado = true;
+    }
 }

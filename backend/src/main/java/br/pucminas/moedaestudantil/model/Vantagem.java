@@ -22,6 +22,9 @@ public class Vantagem {
     @Column(name = "custo_moedas", nullable = false)
     private int custoMoedas;
 
+    @Column(nullable = false)
+    private boolean ativa = true;
+
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "empresa_id", nullable = false)
     private EmpresaParceira empresa;
@@ -35,6 +38,8 @@ public class Vantagem {
     public void setFotoUrl(String fotoUrl) { this.fotoUrl = fotoUrl; }
     public int getCustoMoedas() { return custoMoedas; }
     public void setCustoMoedas(int custoMoedas) { this.custoMoedas = custoMoedas; }
+    public boolean isAtiva() { return ativa; }
+    public void setAtiva(boolean ativa) { this.ativa = ativa; }
     public EmpresaParceira getEmpresa() { return empresa; }
     public void setEmpresa(EmpresaParceira empresa) { this.empresa = empresa; }
 }

@@ -230,4 +230,68 @@ class MoedaIntegrationTest {
         mvc.perform(get("/api/vantagens").header("Authorization", cantina))
                 .andExpect(jsonPath("$", hasSize(0)));
     }
+
+    @Test
+    void alunoCancelaCupomNaoUtilizadoERecebeEstorno() throws Exception {
+        long alunoId = cadastrarAluno("joao", "11122233396", "PUC Minas");
+        String prof = token("prof.ana", DadosIniciais.SENHA_PROFESSORES);
+        postJson("/api/transacoes/envios", prof, Map.of("alunoId", alunoId, "valor", 100, "motivo", "Projeto"), 201);
+
+        postJson("/api/empresas", null, Map.of("nome", "Cantina", "email", "cantina@exemplo.com",
+                "cnpj", "11222333000181", "login", "cantina", "senha", "segredo123"), 201);
+        String empresa = token("cantina", "segredo123");
+        long vantagemId = cadastrarVantagem(empresa, "Almoço", 80);
+
+        String aluno = token("joao", "segredo123");
+        JsonNode resgate = postJson("/api/transacoes/resgates", aluno, Map.of("vantagemId", vantagemId), 201);
+        String codigo = resgate.get("cupomCodigo").asText();
+
+        mvc.perform(post("/api/transacoes/cupons/" + codigo + "/cancelamento").header("Authorization", aluno))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cupomCancelado").value(true));
+
+        verify(emailService).notificarCancelamentoParceiro(any(), any());
+
+        // saldo voltou para 100
+        mvc.perform(get("/api/transacoes/extrato").header("Authorization", aluno))
+                .andExpect(jsonPath("$.saldoMoedas").value(100));
+
+        // cupom cancelado não pode ser confirmado nem cancelado novamente
+        mvc.perform(post("/api/transacoes/cupons/" + codigo + "/confirmacao").header("Authorization", empresa))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/transacoes/cupons/" + codigo + "/cancelamento").header("Authorization", aluno))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void empresaPausaEReativaVantagem() throws Exception {
+        long alunoId = cadastrarAluno("joao", "11122233396", "PUC Minas");
+        String prof = token("prof.ana", DadosIniciais.SENHA_PROFESSORES);
+        postJson("/api/transacoes/envios", prof, Map.of("alunoId", alunoId, "valor", 100, "motivo", "Projeto"), 201);
+
+        postJson("/api/empresas", null, Map.of("nome", "Cantina", "email", "cantina@exemplo.com",
+                "cnpj", "11222333000181", "login", "cantina", "senha", "segredo123"), 201);
+        String empresa = token("cantina", "segredo123");
+        long vantagemId = cadastrarVantagem(empresa, "Almoço", 80);
+
+        String aluno = token("joao", "segredo123");
+
+        // empresa pausa a vantagem
+        mvc.perform(post("/api/vantagens/" + vantagemId + "/disponibilidade?ativa=false").header("Authorization", empresa))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ativa").value(false));
+
+        // catálogo de ativas não exibe e resgate é bloqueado
+        mvc.perform(get("/api/vantagens?somenteAtivas=true").header("Authorization", aluno))
+                .andExpect(jsonPath("$", hasSize(0)));
+        postJson("/api/transacoes/resgates", aluno, Map.of("vantagemId", vantagemId), 422);
+
+        // empresa reativa e aluno consegue resgatar
+        mvc.perform(post("/api/vantagens/" + vantagemId + "/disponibilidade?ativa=true").header("Authorization", empresa))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ativa").value(true));
+        mvc.perform(get("/api/vantagens?somenteAtivas=true").header("Authorization", aluno))
+                .andExpect(jsonPath("$", hasSize(1)));
+        postJson("/api/transacoes/resgates", aluno, Map.of("vantagemId", vantagemId), 201);
+    }
 }

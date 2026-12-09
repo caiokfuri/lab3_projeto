@@ -101,7 +101,25 @@ public class MoedaService {
         if (cupom.isUtilizado()) {
             throw RegraNegocioException.conflito("codigo", "Este cupom já foi utilizado");
         }
+        if (cupom.isCancelado()) {
+            throw RegraNegocioException.conflito("codigo", "Este cupom foi cancelado pelo aluno");
+        }
         cupom.setUtilizado(true);
+        return TransacaoResponse.from(cupom.getTransacao());
+    }
+
+    /** O aluno cancela um cupom ainda não utilizado e recebe as moedas de volta. */
+    @Transactional
+    public TransacaoResponse cancelarCupom(Long alunoId, String codigo) {
+        Aluno aluno = alunoDAO.findById(alunoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Aluno", alunoId));
+        String normalizado = codigo == null ? "" : codigo.trim().toUpperCase();
+        Cupom cupom = transacaoDAO.findCupomPorCodigo(normalizado)
+                .filter(c -> c.getTransacao().getAluno().getId().equals(alunoId))
+                .orElseThrow(() -> new RegraNegocioException(HttpStatus.NOT_FOUND,
+                        "Cupom não encontrado entre os seus resgates", Map.of("codigo", "Código inválido")));
+        aluno.cancelarResgate(cupom);
+        emailService.notificarCancelamentoParceiro(cupom.getTransacao().getVantagem().getEmpresa(), cupom);
         return TransacaoResponse.from(cupom.getTransacao());
     }
 

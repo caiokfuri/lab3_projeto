@@ -37,6 +37,10 @@ public class Aluno extends Usuario {
 
     /** Troca moedas por uma vantagem: debita o custo e gera o resgate com seu cupom. */
     public Cupom resgatarVantagem(Vantagem vantagem) {
+        if (!vantagem.isAtiva()) {
+            throw new RegraNegocioException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Esta vantagem está pausada e não pode ser resgatada no momento");
+        }
         int custo = vantagem.getCustoMoedas();
         if (custo > saldoMoedas) {
             throw new RegraNegocioException(HttpStatus.UNPROCESSABLE_ENTITY,
@@ -49,6 +53,15 @@ public class Aluno extends Usuario {
         resgate.setVantagem(vantagem);
         resgate.setValor(custo);
         return Cupom.gerar(resgate);
+    }
+
+    /** Cancela um cupom não utilizado do próprio aluno e estorna as moedas para seu saldo. */
+    public void cancelarResgate(Cupom cupom) {
+        if (!cupom.getTransacao().getAluno().getId().equals(this.getId())) {
+            throw RegraNegocioException.acessoNegado();
+        }
+        cupom.cancelar();
+        receberMoedas(cupom.getTransacao().getValor());
     }
 
     @Override
