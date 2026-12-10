@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api';
 import { Mensagem, useMensagem } from '../../components/Formulario';
 import Saldo from '../../components/Saldo';
+import SituacaoResgate, { ResumoDocumento } from '../../components/SituacaoResgate';
 import useExtrato from '../../components/useExtrato';
 import { formatarData, formatarMoedas } from '../../formatar';
 
@@ -38,7 +39,7 @@ export default function AlunoExtrato() {
         <div className="tabela-container">
           <table>
             <thead>
-              <tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Cupom</th><th className="num">Valor</th></tr>
+              <tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Documento</th><th className="num">Valor</th></tr>
             </thead>
             <tbody>
               {erro && <tr><td colSpan={5} className="vazio">{erro}</td></tr>}
@@ -63,19 +64,17 @@ export default function AlunoExtrato() {
                     {t.cupomCodigo && (
                       <>
                         <code className="cupom">{t.cupomCodigo}</code>{' '}
-                        {t.cupomCancelado ? (
-                          <span className="selo selo-neutro">Cancelado</span>
-                        ) : t.cupomUtilizado ? (
-                          <span className="selo selo-neutro">Utilizado</span>
-                        ) : (
+                        <SituacaoResgate transacao={t} />
+                        {t.situacao === 'AGUARDANDO_UTILIZACAO' && (
                           <>
-                            <span className="selo selo-alerta">Disponível</span>{' '}
+                            {' '}
                             <button type="button" className="btn-secundario btn-pequeno"
                                     onClick={() => cancelarCupom(t)}>
                               Cancelar
                             </button>
                           </>
                         )}
+                        <br /><ResumoDocumento transacao={t} />
                       </>
                     )}
                   </td>

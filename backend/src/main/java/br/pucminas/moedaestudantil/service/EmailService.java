@@ -1,7 +1,7 @@
 package br.pucminas.moedaestudantil.service;
 
 import br.pucminas.moedaestudantil.model.Aluno;
-import br.pucminas.moedaestudantil.model.Cupom;
+import br.pucminas.moedaestudantil.model.DocumentoResgate;
 import br.pucminas.moedaestudantil.model.EmpresaParceira;
 import br.pucminas.moedaestudantil.model.TransacaoEnvio;
 import br.pucminas.moedaestudantil.model.Vantagem;
@@ -59,48 +59,46 @@ public class EmailService {
                         DATA.format(transacao.getData()), transacao.getMotivo(), aluno.getSaldoMoedas()));
     }
 
-    public void enviarCupomAluno(Aluno aluno, Cupom cupom) {
-        Vantagem vantagem = cupom.getTransacao().getVantagem();
-        enviar(aluno.getEmail(), "Seu cupom: " + vantagem.getNome() + " (" + cupom.getCodigo() + ")",
+    /** O corpo do documento vem do próprio documento (polimorfismo): cada categoria monta seus detalhes. */
+    public void enviarCupomAluno(Aluno aluno, DocumentoResgate documento) {
+        Vantagem vantagem = documento.getTransacao().getVantagem();
+        enviar(aluno.getEmail(), documento.tipoDocumento() + ": " + vantagem.getNome() + " (" + documento.getCodigo() + ")",
                 """
                 Olá, %s!
 
                 Você trocou %d moedas pela vantagem "%s", oferecida por %s.
 
-                CÓDIGO DO CUPOM: %s
-
-                Apresente este código ao parceiro na troca presencial.
-                Emitido em %s. Seu saldo atual é de %d moedas.
+                %s
+                Apresente este código ao parceiro. Emitido em %s. Seu saldo atual é de %d moedas.
 
                 Sistema de Moeda Estudantil
                 """.formatted(aluno.getNome(), vantagem.getCustoMoedas(), vantagem.getNome(),
-                        vantagem.getEmpresa().getNome(), cupom.getCodigo(), DATA.format(cupom.getDataEmissao()),
-                        aluno.getSaldoMoedas()));
+                        vantagem.getEmpresa().getNome(), documento.conteudoParaEnvio(),
+                        DATA.format(documento.getDataEmissao()), aluno.getSaldoMoedas()));
     }
 
-    public void enviarConferenciaParceiro(EmpresaParceira empresa, Cupom cupom) {
-        Vantagem vantagem = cupom.getTransacao().getVantagem();
-        Aluno aluno = cupom.getTransacao().getAluno();
-        enviar(empresa.getEmail(), "Novo resgate: " + vantagem.getNome() + " (" + cupom.getCodigo() + ")",
+    public void enviarConferenciaParceiro(EmpresaParceira empresa, DocumentoResgate documento) {
+        Vantagem vantagem = documento.getTransacao().getVantagem();
+        Aluno aluno = documento.getTransacao().getAluno();
+        enviar(empresa.getEmail(), "Novo resgate: " + vantagem.getNome() + " (" + documento.getCodigo() + ")",
                 """
                 Olá, %s!
 
                 O(A) aluno(a) %s resgatou a vantagem "%s" em %s.
 
-                CÓDIGO PARA CONFERÊNCIA: %s
-
-                Quando o aluno apresentar o cupom, confira se o código é o mesmo e registre a utilização
+                %s
+                Quando o aluno apresentar o documento, confira se o código é o mesmo e registre a utilização
                 na tela "Resgates" do sistema.
 
                 Sistema de Moeda Estudantil
                 """.formatted(empresa.getNome(), aluno.getNome(), vantagem.getNome(),
-                        DATA.format(cupom.getDataEmissao()), cupom.getCodigo()));
+                        DATA.format(documento.getDataEmissao()), documento.conteudoParaEnvio()));
     }
 
-    public void notificarCancelamentoParceiro(EmpresaParceira empresa, Cupom cupom) {
-        Vantagem vantagem = cupom.getTransacao().getVantagem();
-        Aluno aluno = cupom.getTransacao().getAluno();
-        enviar(empresa.getEmail(), "Resgate cancelado: " + vantagem.getNome() + " (" + cupom.getCodigo() + ")",
+    public void notificarCancelamentoParceiro(EmpresaParceira empresa, DocumentoResgate documento) {
+        Vantagem vantagem = documento.getTransacao().getVantagem();
+        Aluno aluno = documento.getTransacao().getAluno();
+        enviar(empresa.getEmail(), "Resgate cancelado: " + vantagem.getNome() + " (" + documento.getCodigo() + ")",
                 """
                 Olá, %s!
 
@@ -108,10 +106,25 @@ public class EmailService {
 
                 CÓDIGO CANCELADO: %s
 
-                Este cupom não é mais válido para troca presencial.
+                Este documento não é mais válido para troca presencial.
 
                 Sistema de Moeda Estudantil
-                """.formatted(empresa.getNome(), aluno.getNome(), vantagem.getNome(), cupom.getCodigo()));
+                """.formatted(empresa.getNome(), aluno.getNome(), vantagem.getNome(), documento.getCodigo()));
+    }
+
+    public void notificarExpiracaoAluno(DocumentoResgate documento) {
+        Vantagem vantagem = documento.getTransacao().getVantagem();
+        Aluno aluno = documento.getTransacao().getAluno();
+        enviar(aluno.getEmail(), "Seu resgate expirou: " + vantagem.getNome() + " (" + documento.getCodigo() + ")",
+                """
+                Olá, %s!
+
+                O prazo para usar o documento %s da vantagem "%s" terminou sem que ele fosse utilizado.
+
+                As moedas de resgates expirados não são devolvidas.
+
+                Sistema de Moeda Estudantil
+                """.formatted(aluno.getNome(), documento.getCodigo(), vantagem.getNome()));
     }
 
     private void enviar(String para, String assunto, String corpo) {

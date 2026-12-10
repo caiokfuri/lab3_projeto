@@ -308,3 +308,12 @@ td.quebra { white-space: normal; min-width: 220px; }
 
 .carregando p { margin: 0; }
 .aviso-servidor { margin: 12px 0 0; color: #93600f; font-size: .875rem; }
+
+/* Documento de resgate (cupom, comprovante ou voucher) no modal de troca. */
+.documento-resgate {
+    border: 1px dashed #d4b106;
+    border-radius: 8px;
+    padding: .75rem 1rem;
+    margin-bottom: 1rem;
+    line-height: 1.6;
+}

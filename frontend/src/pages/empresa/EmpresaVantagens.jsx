@@ -4,7 +4,14 @@ import { useAuth } from '../../auth/AuthContext';
 import { Campo, Mensagem, useFormulario, useMensagem } from '../../components/Formulario';
 import { formatarMoedas } from '../../formatar';
 
-const VAZIO = { nome: '', descricao: '', custoMoedas: '' };
+const VAZIO = { nome: '', descricao: '', custoMoedas: '', categoria: 'PRODUTO', valorBeneficio: '', instrucoesUso: '' };
+
+// Cada categoria gera um documento diferente no resgate (Factory Method, funcionalidade 2.4).
+const CATEGORIAS = [
+  { valor: 'RESTAURANTE', rotulo: 'Desconto em restaurante', documento: 'cupom de desconto' },
+  { valor: 'MENSALIDADE', rotulo: 'Desconto em mensalidade', documento: 'comprovante de benefício' },
+  { valor: 'PRODUTO', rotulo: 'Aquisição de produto', documento: 'voucher de retirada' },
+];
 
 export default function EmpresaVantagens() {
   const { usuario } = useAuth();
@@ -49,7 +56,10 @@ export default function EmpresaVantagens() {
 
   function modoEdicao(vantagem) {
     setEditando(vantagem);
-    setValores({ nome: vantagem.nome, descricao: vantagem.descricao, custoMoedas: String(vantagem.custoMoedas) });
+    setValores({
+      nome: vantagem.nome, descricao: vantagem.descricao, custoMoedas: String(vantagem.custoMoedas),
+      categoria: vantagem.categoria, valorBeneficio: vantagem.valorBeneficio ?? '', instrucoesUso: vantagem.instrucoesUso ?? '',
+    });
     setErros({});
     setFoto(null);
     setPrevia(urlDaApi(vantagem.fotoUrl));
@@ -63,6 +73,9 @@ export default function EmpresaVantagens() {
     dados.append('nome', valores.nome.trim());
     dados.append('descricao', valores.descricao.trim());
     dados.append('custoMoedas', valores.custoMoedas);
+    dados.append('categoria', valores.categoria);
+    dados.append('valorBeneficio', valores.valorBeneficio.trim());
+    dados.append('instrucoesUso', valores.instrucoesUso.trim());
     if (foto) dados.append('foto', foto);
 
     setSalvando(true);
@@ -124,6 +137,24 @@ export default function EmpresaVantagens() {
               </Campo>
               <Campo rotulo="Custo (em moedas)" name="custoMoedas" type="number" min="1" step="1"
                      value={valores.custoMoedas} onChange={alterar} erro={erros.custoMoedas} />
+              <Campo rotulo="Categoria" name="categoria" erro={erros.categoria}
+                     dica={`No resgate, o aluno recebe um ${CATEGORIAS.find((c) => c.valor === valores.categoria)?.documento}.`}>
+                <select id="categoria" name="categoria" value={valores.categoria} onChange={alterar}>
+                  {CATEGORIAS.map((c) => <option key={c.valor} value={c.valor}>{c.rotulo}</option>)}
+                </select>
+              </Campo>
+              {valores.categoria !== 'PRODUTO' && (
+                <Campo rotulo={valores.categoria === 'RESTAURANTE' ? 'Desconto' : 'Valor do benefício'} name="valorBeneficio"
+                       value={valores.valorBeneficio} onChange={alterar} erro={erros.valorBeneficio} maxLength={50}
+                       placeholder={valores.categoria === 'RESTAURANTE' ? 'Ex.: 15%' : 'Ex.: R$ 200,00'} />
+              )}
+              {valores.categoria !== 'MENSALIDADE' && (
+                <Campo rotulo={valores.categoria === 'PRODUTO' ? 'Instruções de retirada' : 'Instruções de uso'}
+                       name="instrucoesUso" largo value={valores.instrucoesUso} onChange={alterar}
+                       erro={erros.instrucoesUso} maxLength={300}
+                       placeholder={valores.categoria === 'PRODUTO'
+                         ? 'Ex.: Retirar no balcão da loja, de 8h às 18h' : 'Ex.: Válido de segunda a sexta, no almoço'} />
+              )}
               <Campo rotulo="Foto do produto" name="foto" erro={erros.foto}
                      dica={editando ? 'Envie outra imagem só se quiser trocar a atual.' : 'JPG, PNG, GIF ou WEBP, até 5 MB.'}>
                 <input id="foto" name="foto" type="file" accept="image/png,image/jpeg,image/gif,image/webp"
@@ -156,6 +187,9 @@ export default function EmpresaVantagens() {
               <div className="vantagem-corpo">
                 <span className={`selo ${v.ativa ? 'selo-entrada' : 'selo-neutro'}`}>
                   {v.ativa ? 'Ativa' : 'Pausada'}
+                </span>{' '}
+                <span className="selo selo-neutro">
+                  {v.categoriaDescricao}{v.valorBeneficio ? ` · ${v.valorBeneficio}` : ''}
                 </span>
                 <h3>{v.nome}</h3>
                 <p>{v.descricao}</p>

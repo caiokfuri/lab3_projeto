@@ -11,30 +11,45 @@ import br.pucminas.moedaestudantil.dto.UsuarioLogado;
 import br.pucminas.moedaestudantil.exception.RecursoNaoEncontradoException;
 import br.pucminas.moedaestudantil.exception.RegraNegocioException;
 import br.pucminas.moedaestudantil.model.*;
+import br.pucminas.moedaestudantil.service.emissao.CatalogoEmissores;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
-/** Movimentação de moedas: envio professor → aluno, troca por vantagens, extratos e conferência de cupons. */
+/**
+ * Movimentação de moedas: envio professor → aluno, troca por vantagens, extratos e conferência de cupons.
+ * Atua como controlador de caso de uso (GRASP): busca, delega ao modelo (estados do resgate e emissores de
+ * documento), persiste e notifica.
+ */
 @Service
 public class MoedaService {
+
+    private static final Logger log = LoggerFactory.getLogger(MoedaService.class);
+    private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final ProfessorDAO professorDAO;
     private final AlunoDAO alunoDAO;
     private final VantagemDAO vantagemDAO;
     private final TransacaoDAO transacaoDAO;
     private final EmailService emailService;
+    private final CatalogoEmissores catalogoEmissores;
 
     public MoedaService(ProfessorDAO professorDAO, AlunoDAO alunoDAO, VantagemDAO vantagemDAO,
-                        TransacaoDAO transacaoDAO, EmailService emailService) {
+                        TransacaoDAO transacaoDAO, EmailService emailService, CatalogoEmissores catalogoEmissores) {
         this.professorDAO = professorDAO;
         this.alunoDAO = alunoDAO;
         this.vantagemDAO = vantagemDAO;
         this.transacaoDAO = transacaoDAO;
         this.emailService = emailService;
+        this.catalogoEmissores = catalogoEmissores;
     }
 
     @Transactional
@@ -51,6 +66,10 @@ public class MoedaService {
         return TransacaoResponse.from(envio);
     }
 
+    /**
+     * Solicitado (débito das moedas) → emissão do documento pelo emissor da categoria (Factory Method)
+     * → Aguardando utilização (State).
+     */
     @Transactional
     public TransacaoResponse resgatarVantagem(Long alunoId, Long vantagemId) {
         Aluno aluno = alunoDAO.findById(alunoId)
@@ -58,10 +77,14 @@ public class MoedaService {
         Vantagem vantagem = vantagemDAO.findById(vantagemId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Vantagem", vantagemId));
 
-        Cupom cupom = aluno.resgatarVantagem(vantagem);
-        TransacaoResgate resgate = transacaoDAO.save(cupom.getTransacao());
-        emailService.enviarCupomAluno(aluno, cupom);
-        emailService.enviarConferenciaParceiro(vantagem.getEmpresa(), cupom);
+        TransacaoResgate resgate = aluno.resgatarVantagem(vantagem);
+        DocumentoResgate documento = catalogoEmissores.emissorPara(vantagem.getCategoria())
+                .emitir(resgate, LocalDateTime.now());
+        resgate.emitirCupom(documento);
+        transacaoDAO.save(resgate);
+
+        emailService.enviarCupomAluno(aluno, documento);
+        emailService.enviarConferenciaParceiro(vantagem.getEmpresa(), documento);
         return TransacaoResponse.from(resgate);
     }
 
@@ -90,37 +113,63 @@ public class MoedaService {
         return paraResposta(transacaoDAO.findResgatesDaEmpresa(empresaId));
     }
 
-    /** O parceiro confere o código apresentado pelo aluno e registra o uso do cupom. */
-    @Transactional
+    /**
+     * O parceiro confere o código apresentado pelo aluno. O estado do resgate decide: registra o uso, recusa
+     * (cancelado, já utilizado...) ou, se o prazo venceu, passa a Expirado. Nesse último caso a transição é
+     * gravada mesmo com o erro devolvido à empresa, por isso o rollback não se aplica a regras de negócio.
+     */
+    @Transactional(noRollbackFor = RegraNegocioException.class)
     public TransacaoResponse confirmarCupom(Long empresaId, String codigo) {
-        String normalizado = codigo == null ? "" : codigo.trim().toUpperCase();
-        Cupom cupom = transacaoDAO.findCupomPorCodigo(normalizado)
-                .filter(c -> c.getTransacao().getVantagem().getEmpresa().getId().equals(empresaId))
+        DocumentoResgate documento = buscarDocumento(codigo)
+                .filter(d -> d.getTransacao().getVantagem().getEmpresa().getId().equals(empresaId))
                 .orElseThrow(() -> new RegraNegocioException(HttpStatus.NOT_FOUND,
                         "Cupom não encontrado entre os resgates da sua empresa", Map.of("codigo", "Código inválido")));
-        if (cupom.isUtilizado()) {
-            throw RegraNegocioException.conflito("codigo", "Este cupom já foi utilizado");
+        TransacaoResgate resgate = documento.getTransacao();
+
+        resgate.confirmarUso(LocalDateTime.now());
+        if (resgate.getSituacao() == SituacaoResgate.EXPIRADO) {
+            emailService.notificarExpiracaoAluno(documento);
+            throw RegraNegocioException.conflito("codigo",
+                    "Este cupom expirou em " + DATA.format(documento.getDataValidade()) + " e não pode mais ser utilizado");
         }
-        if (cupom.isCancelado()) {
-            throw RegraNegocioException.conflito("codigo", "Este cupom foi cancelado pelo aluno");
-        }
-        cupom.setUtilizado(true);
-        return TransacaoResponse.from(cupom.getTransacao());
+        return TransacaoResponse.from(resgate);
     }
 
-    /** O aluno cancela um cupom ainda não utilizado e recebe as moedas de volta. */
+    /** O aluno cancela um resgate ainda não utilizado; o estado faz o estorno e a empresa é avisada. */
     @Transactional
     public TransacaoResponse cancelarCupom(Long alunoId, String codigo) {
         Aluno aluno = alunoDAO.findById(alunoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Aluno", alunoId));
-        String normalizado = codigo == null ? "" : codigo.trim().toUpperCase();
-        Cupom cupom = transacaoDAO.findCupomPorCodigo(normalizado)
-                .filter(c -> c.getTransacao().getAluno().getId().equals(alunoId))
+        DocumentoResgate documento = buscarDocumento(codigo)
+                .filter(d -> d.getTransacao().getAluno().getId().equals(alunoId))
                 .orElseThrow(() -> new RegraNegocioException(HttpStatus.NOT_FOUND,
                         "Cupom não encontrado entre os seus resgates", Map.of("codigo", "Código inválido")));
-        aluno.cancelarResgate(cupom);
-        emailService.notificarCancelamentoParceiro(cupom.getTransacao().getVantagem().getEmpresa(), cupom);
-        return TransacaoResponse.from(cupom.getTransacao());
+
+        aluno.cancelarResgate(documento.getTransacao());
+        emailService.notificarCancelamentoParceiro(documento.getTransacao().getVantagem().getEmpresa(), documento);
+        return TransacaoResponse.from(documento.getTransacao());
+    }
+
+    /** Rotina diária (00:30): resgates aguardando utilização com o prazo vencido passam a Expirado. */
+    @Scheduled(cron = "0 30 0 * * *")
+    @Transactional
+    public int expirarResgatesVencidos() {
+        LocalDateTime agora = LocalDateTime.now();
+        List<TransacaoResgate> vencidos =
+                transacaoDAO.findResgatesVencidos(SituacaoResgate.AGUARDANDO_UTILIZACAO, agora);
+        for (TransacaoResgate resgate : vencidos) {
+            resgate.expirar(agora);
+            emailService.notificarExpiracaoAluno(resgate.getDocumento());
+        }
+        if (!vencidos.isEmpty()) {
+            log.info("{} resgate(s) expirado(s)", vencidos.size());
+        }
+        return vencidos.size();
+    }
+
+    private java.util.Optional<DocumentoResgate> buscarDocumento(String codigo) {
+        String normalizado = codigo == null ? "" : codigo.trim().toUpperCase();
+        return transacaoDAO.findDocumentoPorCodigo(normalizado);
     }
 
     private static List<TransacaoResponse> paraResposta(List<? extends Transacao> transacoes) {

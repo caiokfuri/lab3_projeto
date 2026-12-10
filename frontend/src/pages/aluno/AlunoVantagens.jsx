@@ -75,7 +75,9 @@ export default function AlunoVantagens() {
                 ? <img src={urlDaApi(v.fotoUrl)} alt={v.nome} loading="lazy" />
                 : <div className="sem-foto">Sem foto</div>}
               <div className="vantagem-corpo">
-                <span className="texto-suave">{v.empresaNome}</span>
+                <span className="texto-suave">
+                  {v.empresaNome} · {v.categoriaDescricao}{v.valorBeneficio ? ` · ${v.valorBeneficio}` : ''}
+                </span>
                 <h3>{v.nome}</h3>
                 <p>{v.descricao}</p>
                 <div className="vantagem-rodape">
@@ -114,8 +116,15 @@ export default function AlunoVantagens() {
         <Modal titulo="Troca realizada!" aoFechar={() => setCupom(null)}>
           <p>Apresente este código ao parceiro <strong>{cupom.empresaNome}</strong> para usar <strong>{cupom.vantagemNome}</strong>:</p>
           <p className="cupom-grande">{cupom.cupomCodigo}</p>
+          {cupom.tipoDocumento && (
+            <div className="documento-resgate">
+              <strong>{cupom.tipoDocumento}</strong>
+              {cupom.documentoDetalhes?.map((linha) => <div key={linha}>{linha}</div>)}
+              {cupom.dataValidade && <div>Válido até {new Date(cupom.dataValidade).toLocaleDateString('pt-BR')}</div>}
+            </div>
+          )}
           <p className="texto-suave">
-            Enviamos o cupom para o seu e-mail, e o parceiro recebeu o mesmo código para conferência.
+            Enviamos o documento para o seu e-mail, e o parceiro recebeu o mesmo código para conferência.
             Ele também fica disponível no seu <Link to="/aluno/extrato">extrato</Link>.
           </p>
           <div className="acoes">

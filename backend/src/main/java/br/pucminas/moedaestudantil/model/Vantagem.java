@@ -28,6 +28,19 @@ public class Vantagem {
     @Column(nullable = false, columnDefinition = "boolean default true")
     private boolean ativa = true;
 
+    /** Define o documento emitido no resgate. O default cobre as vantagens anteriores à Release 3. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, columnDefinition = "varchar(20) default 'PRODUTO'")
+    private CategoriaVantagem categoria = CategoriaVantagem.PRODUTO;
+
+    /** Ex.: "15%" ou "R$ 200,00" (restaurante e mensalidade). */
+    @Column(name = "valor_beneficio", length = 50)
+    private String valorBeneficio;
+
+    /** Como usar o desconto ou retirar o produto. */
+    @Column(name = "instrucoes_uso", length = 300)
+    private String instrucoesUso;
+
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "empresa_id", nullable = false)
     private EmpresaParceira empresa;
@@ -48,6 +61,12 @@ public class Vantagem {
     public void setCustoMoedas(int custoMoedas) { this.custoMoedas = custoMoedas; }
     public boolean isAtiva() { return ativa; }
     public void setAtiva(boolean ativa) { this.ativa = ativa; }
+    public CategoriaVantagem getCategoria() { return categoria; }
+    public void setCategoria(CategoriaVantagem categoria) { this.categoria = categoria; }
+    public String getValorBeneficio() { return valorBeneficio; }
+    public void setValorBeneficio(String valorBeneficio) { this.valorBeneficio = valorBeneficio; }
+    public String getInstrucoesUso() { return instrucoesUso; }
+    public void setInstrucoesUso(String instrucoesUso) { this.instrucoesUso = instrucoesUso; }
     public EmpresaParceira getEmpresa() { return empresa; }
     public void setEmpresa(EmpresaParceira empresa) { this.empresa = empresa; }
 }

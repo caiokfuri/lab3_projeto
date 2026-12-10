@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api';
 import { Mensagem, useMensagem } from '../../components/Formulario';
+import SituacaoResgate, { ResumoDocumento } from '../../components/SituacaoResgate';
 import { formatarData, formatarMoedas } from '../../formatar';
 
 export default function EmpresaResgates() {
@@ -73,18 +74,18 @@ export default function EmpresaResgates() {
                   <td>{r.alunoNome}</td>
                   <td>{r.vantagemNome}</td>
                   <td className="num">{formatarMoedas(r.valor)}</td>
-                  <td><code className="cupom">{r.cupomCodigo}</code></td>
+                  <td><code className="cupom">{r.cupomCodigo}</code><br /><ResumoDocumento transacao={r} /></td>
                   <td>
-                    {r.cupomCancelado
-                      ? <span className="selo selo-neutro">Cancelado</span>
-                      : r.cupomUtilizado
-                      ? <span className="selo selo-neutro">Utilizado</span>
-                      : (
+                    <SituacaoResgate transacao={r} />
+                    {r.situacao === 'AGUARDANDO_UTILIZACAO' && (
+                      <>
+                        {' '}
                         <button type="button" className="btn-secundario btn-pequeno" disabled={confirmando}
                                 onClick={() => confirmar(r.cupomCodigo)}>
                           Confirmar uso
                         </button>
-                      )}
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}

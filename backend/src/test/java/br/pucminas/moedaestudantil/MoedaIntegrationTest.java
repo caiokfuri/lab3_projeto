@@ -2,6 +2,7 @@ package br.pucminas.moedaestudantil;
 
 import br.pucminas.moedaestudantil.config.DadosIniciais;
 import br.pucminas.moedaestudantil.service.EmailService;
+import br.pucminas.moedaestudantil.service.MoedaService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
@@ -319,5 +321,85 @@ class MoedaIntegrationTest {
         mvc.perform(get("/api/vantagens?somenteAtivas=true").header("Authorization", aluno))
                 .andExpect(jsonPath("$", hasSize(1)));
         postJson("/api/transacoes/resgates", aluno, Map.of("vantagemId", vantagemId), 201);
+    }
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private MoedaService moedaService;
+
+    /** Cenário comum: aluno da PUC com 100 moedas e uma empresa; devolve {token aluno, token empresa}. */
+    private String[] alunoComSaldoEEmpresa() throws Exception {
+        long alunoId = cadastrarAluno("joao", "11122233396", "PUC Minas");
+        String prof = token("prof.ana", DadosIniciais.SENHA_PROFESSORES);
+        postJson("/api/transacoes/envios", prof, Map.of("alunoId", alunoId, "valor", 100, "motivo", "Projeto"), 201);
+        postJson("/api/empresas", null, Map.of("nome", "Cantina", "email", "cantina@exemplo.com",
+                "cnpj", "11222333000181", "login", "cantina", "senha", "segredo123"), 201);
+        return new String[]{token("joao", "segredo123"), token("cantina", "segredo123")};
+    }
+
+    private long cadastrarVantagemDaCategoria(String authEmpresa, String categoria, String valorBeneficio)
+            throws Exception {
+        String corpo = mvc.perform(multipart("/api/vantagens")
+                        .file(new MockMultipartFile("foto", "foto.png", "image/png", PNG))
+                        .param("nome", "Almoço")
+                        .param("descricao", "Almoço executivo")
+                        .param("custoMoedas", "20")
+                        .param("categoria", categoria)
+                        .param("valorBeneficio", valorBeneficio)
+                        .header("Authorization", authEmpresa))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.categoria").value(categoria))
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(corpo).get("id").asLong();
+    }
+
+    @Test
+    void resgateEmiteODocumentoDaCategoriaEAguardaUtilizacao() throws Exception {
+        String[] tokens = alunoComSaldoEEmpresa();
+        long restaurante = cadastrarVantagemDaCategoria(tokens[1], "RESTAURANTE", "15%");
+        long mensalidade = cadastrarVantagemDaCategoria(tokens[1], "MENSALIDADE", "R$ 200,00");
+
+        mvc.perform(post("/api/transacoes/resgates").header("Authorization", tokens[0])
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"vantagemId\":" + restaurante + "}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.situacao").value("AGUARDANDO_UTILIZACAO"))
+                .andExpect(jsonPath("$.tipoDocumento").value("Cupom de desconto"))
+                .andExpect(jsonPath("$.documentoDetalhes[0]").value("Desconto: 15%"))
+                .andExpect(jsonPath("$.dataValidade").exists());
+
+        mvc.perform(post("/api/transacoes/resgates").header("Authorization", tokens[0])
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"vantagemId\":" + mensalidade + "}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tipoDocumento").value("Comprovante de benefício"))
+                .andExpect(jsonPath("$.documentoDetalhes[1]").value(startsWith("Aluno: Aluno joao, CPF ***.***.333-96")));
+    }
+
+    @Test
+    void cupomVencidoExpiraNaConferenciaENaRotinaDiaria() throws Exception {
+        String[] tokens = alunoComSaldoEEmpresa();
+        long vantagemId = cadastrarVantagemDaCategoria(tokens[1], "PRODUTO", "");
+        String codigo1 = postJson("/api/transacoes/resgates", tokens[0], Map.of("vantagemId", vantagemId), 201)
+                .get("cupomCodigo").asText();
+        String codigo2 = postJson("/api/transacoes/resgates", tokens[0], Map.of("vantagemId", vantagemId), 201)
+                .get("cupomCodigo").asText();
+        jdbc.update("update cupom set data_validade = ?", java.time.LocalDateTime.now().minusDays(1));
+
+        // tentativa de uso de cupom vencido: recusada, e o resgate passa a Expirado
+        mvc.perform(post("/api/transacoes/cupons/" + codigo1 + "/confirmacao").header("Authorization", tokens[1]))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensagem").value(containsString("expirou")));
+        mvc.perform(post("/api/transacoes/cupons/" + codigo1 + "/cancelamento").header("Authorization", tokens[0]))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensagem").value("Cupom expirado não pode ser cancelado"));
+
+        // a rotina diária expira o outro resgate vencido
+        org.assertj.core.api.Assertions.assertThat(moedaService.expirarResgatesVencidos()).isEqualTo(1);
+
+        mvc.perform(get("/api/transacoes/extrato").header("Authorization", tokens[0]))
+                .andExpect(jsonPath("$.saldoMoedas").value(60)) // expiração não devolve moedas
+                .andExpect(jsonPath("$.transacoes[?(@.cupomCodigo == '" + codigo1 + "')].situacao").value(hasItem("EXPIRADO")))
+                .andExpect(jsonPath("$.transacoes[?(@.cupomCodigo == '" + codigo2 + "')].situacao").value(hasItem("EXPIRADO")));
     }
 }

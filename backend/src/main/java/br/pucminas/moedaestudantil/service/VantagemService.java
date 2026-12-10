@@ -7,6 +7,7 @@ import br.pucminas.moedaestudantil.dto.VantagemRequest;
 import br.pucminas.moedaestudantil.dto.VantagemResponse;
 import br.pucminas.moedaestudantil.exception.RecursoNaoEncontradoException;
 import br.pucminas.moedaestudantil.exception.RegraNegocioException;
+import br.pucminas.moedaestudantil.model.CategoriaVantagem;
 import br.pucminas.moedaestudantil.model.EmpresaParceira;
 import br.pucminas.moedaestudantil.model.Vantagem;
 import org.springframework.http.HttpStatus;
@@ -103,6 +104,13 @@ public class VantagemService {
         vantagem.setNome(dados.nome().trim());
         vantagem.setDescricao(dados.descricao().trim());
         vantagem.setCustoMoedas(dados.custoMoedas());
+        vantagem.setCategoria(dados.categoria() != null ? dados.categoria() : CategoriaVantagem.PRODUTO);
+        vantagem.setValorBeneficio(textoOpcional(dados.valorBeneficio()));
+        vantagem.setInstrucoesUso(textoOpcional(dados.instrucoesUso()));
+    }
+
+    private static String textoOpcional(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
     }
 
     private Vantagem buscarDaEmpresa(Long empresaId, Long id) {
